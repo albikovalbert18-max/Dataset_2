@@ -1,0 +1,194 @@
+# ============================================================================
+# ЧАСТЬ 1: УСТАНОВКА И ИМПОРТ БИБЛИОТЕК
+# ============================================================================
+# Устанавливаем PyTorch и необходимые инструменты для обработки данных
+!pip install torch torchvision pandas matplotlib -q
+
+import os
+import shutil
+import pandas as pd
+import matplotlib.pyplot as plt
+import numpy as np
+from PIL import Image
+from torchvision.datasets import OxfordIIITPet
+from torchvision import transforms
+
+# ============================================================================
+# ЧАСТЬ 2: НАСТРОЙКИ И ИНИЦИАЛИЗАЦИЯ
+# ============================================================================
+# Путь, куда будут сохранены данные в Colab
+DATA_ROOT = "/content/data/oxford_pets"
+
+# Очистка старых папок (если запускаете код повторно)
+if os.path.exists(DATA_ROOT):
+    shutil.rmtree(DATA_ROOT)
+    print("🧹 Старая папка удалена для чистого запуска.")
+
+# Создаем корневую папку
+os.makedirs(DATA_ROOT, exist_ok=True)
+
+print(f"📂 Подготовка папки: {DATA_ROOT}")
+
+# ============================================================================
+# ЧАСТЬ 3: ЗАГРУЗКА ДАТАСЕТА (Oxford-IIIT Pet)
+# ============================================================================
+# Мы используем встроенную функцию PyTorch для скачивания.
+# split='trainval' - забирает обучающую часть (включая валидацию).
+# split='test' - забирает тестовую часть.
+# target_types='category' - возвращает метку класса (породу), а не маску сегментации.
+
+print("📥 Загрузка датасета Oxford-IIIT Pet (это может занять 1-2 минуты)...")
+
+# Загружаем обучающую выборку
+train_dataset = OxfordIIITPet(
+    root='/tmp/data',  # Временная папка для скачивания
+    split='trainval',
+    target_types='category',
+    download=True
+)
+
+# Загружаем тестовую выборку
+test_dataset = OxfordIIITPet(
+    root='/tmp/data',
+    split='test',
+    target_types='category',
+    download=True
+)
+
+print(f"✅ Загрузка завершена.")
+print(f"   - Обучающих изображений: {len(train_dataset)}")
+print(f"   - Тестовых изображений: {len(test_dataset)}")
+
+# ============================================================================
+# ЧАСТЬ 4: ОРГАНИЗАЦИЯ СТРУКТУРЫ ПАПКИ (train/class, test/class)
+# ============================================================================
+# Инструкция требует структуру: data/train/<class_name>/image.jpg
+# Мы перебираем скачанные файлы и копируем их в нужные папки.
+
+def organize_dataset(dataset, split_name, base_dir):
+    print(f"\n📁 Организация файлов для {split_name} выборки...")
+    
+    # Список классов (пород) в этом датасете (37 штук)
+    classes = dataset.classes
+    
+    for idx, (img, label_idx) in enumerate(dataset):
+        # Получаем название класса по индексу (например, 'Abyssinian')
+        class_name = classes[label_idx]
+        
+        # Создаем папку для класса: data/oxford_pets/train/Abyssinian
+        class_dir = os.path.join(base_dir, split_name, class_name)
+        os.makedirs(class_dir, exist_ok=True)
+        
+        # Сохраняем изображение
+        # Используем формат JPG, так как оригиналы в датасете обычно JPG
+        img_filename = f"{idx:04d}.jpg" 
+        img.save(os.path.join(class_dir, img_filename))
+
+# Запускаем организацию для train и test
+organize_dataset(train_dataset, 'train', DATA_ROOT)
+organize_dataset(test_dataset, 'test', DATA_ROOT)
+
+print("✅ Структура папок готова!")
+
+# ============================================================================
+# ЧАСТЬ 5: ГЕНЕРАЦИЯ ФАЙЛА МЕТАДАННЫХ (labels.csv)
+# ============================================================================
+# Создаем таблицу, где прописан путь, класс и источник.
+
+print("\n📄 Создание файла labels.csv...")
+
+records = []
+source_link = "https://www.robots.ox.ac.uk/~vgg/data/pets/"
+
+for split in ['train', 'test']:
+    split_path = os.path.join(DATA_ROOT, split)
+    if not os.path.exists(split_path): continue
+    
+    # Перебираем папки классов
+    for class_name in os.listdir(split_path):
+        class_path = os.path.join(split_path, class_name)
+        if not os.path.isdir(class_path): continue
+        
+        # Перебираем картинки в папке класса
+        for img_file in os.listdir(class_path):
+            if img_file.endswith('.jpg'):
+                records.append({
+                    "image_path": f"oxford_pets/{split}/{class_name}/{img_file}",
+                    "class_label": class_name,
+                    "split": split,
+                    "source": source_link
+                })
+
+# Сохраняем в CSV
+df = pd.DataFrame(records)
+df.to_csv(os.path.join(DATA_ROOT, 'labels.csv'), index=False)
+print(f"✅ Метаданные сохранены ({len(df)} записей).")
+
+# ============================================================================
+# ЧАСТЬ 6: ГОРИЗОНТАЛЬНАЯ ДИАГРАММА 
+# ============================================================================
+
+print("\n📊 Генерация ГОРИЗОНТАЛЬНОЙ диаграммы")
+
+# Считаем количество картинок по классам
+class_counts = df['class_label'].value_counts().sort_values(ascending=True)  # Сортируем по возрастанию
+
+# ГОРИЗОНТАЛЬНАЯ диаграмма - названия будут СПРАВА и ЧИТАЕМЫ
+plt.figure(figsize=(16, 18))  # Высокая фигура для горизонтальной диаграммы
+
+plt.barh(class_counts.index, class_counts.values, 
+         color='#4C72B0', edgecolor='black', linewidth=1.0, height=0.7)
+
+# ОЧЕНЬ КРУПНЫЕ ШРИФТЫ:
+plt.title("Distribution of Images by Breed (Oxford-IIIT Pet)", 
+          fontsize=28, fontweight='bold', pad=30)
+
+plt.xlabel("Number of Images", fontsize=22, fontweight='bold', labelpad=20)
+plt.ylabel("Breed Class", fontsize=22, fontweight='bold', labelpad=20)
+
+# КРУПНЫЕ ЧИТАЕМЫЕ НАЗВАНИЯ (теперь они горизонтальные!):
+plt.xticks(fontsize=18, fontweight='bold')  # Числа на оси X
+plt.yticks(fontsize=16, fontweight='normal')  # Названия пород на оси Y
+
+plt.grid(axis='x', alpha=0.3, linestyle='--')
+plt.tight_layout()
+
+chart_path = os.path.join(DATA_ROOT, 'class_distribution.png')
+plt.savefig(chart_path, dpi=200, bbox_inches='tight')
+plt.show()
+
+print(f"✅ ГОРИЗОНТАЛЬНАЯ диаграмма сохранена: {chart_path}")
+print(f"   Теперь все 37 пород ЧИТАЕМЫ!")
+
+# ============================================================================
+# ЧАСТЬ 7: ВИЗУАЛИЗАЦИЯ 2 - ПРИМЕРЫ ИЗОБРАЖЕНИЙ (СТАБИЛЬНЫЙ ВЫВОД)
+# ============================================================================
+
+print("\n🖼️ Генерация примеров изображений (фиксированный выбор)...")
+
+# 🔥 ГЛАВНОЕ ИЗМЕНЕНИЕ:
+# Фиксируем "зерно" генератора случайных чисел.
+# Теперь код ВСЕГДА будет выбирать одни и те же 4 картинки.
+# Если ты вставишь эти картинки в отчет, преподаватель при запуске увидит ТЕ ЖЕ САМЫЕ картинки.
+np.random.seed(42) 
+
+fig, axes = plt.subplots(1, 4, figsize=(20, 5))
+
+# Берем 4 случайных индекса (теперь они будут одинаковыми при каждом запуске)
+indices = np.random.choice(len(train_dataset), 4, replace=False)
+
+for i, idx in enumerate(indices):
+    img, label_idx = train_dataset[idx]
+    class_name = train_dataset.classes[label_idx]
+    
+    axes[i].imshow(img)
+    axes[i].set_title(f"Breed: {class_name}", fontsize=24, fontweight='bold') # Увеличил шрифт
+    axes[i].axis('off')
+
+plt.tight_layout()
+samples_path = os.path.join(DATA_ROOT, 'sample_images.png')
+plt.savefig(samples_path, dpi=200, bbox_inches='tight')
+plt.show()
+
+print(f"✅ Примеры сохранены: {samples_path}")
+print(f" Внимание: Выбор картинок зафиксирован (Seed=42). При повторном запуске будут те же породы.")
