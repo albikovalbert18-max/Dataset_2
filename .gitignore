@@ -67,21 +67,21 @@ print(f"   - Тестовых изображений: {len(test_dataset)}")
 
 def organize_dataset(dataset, split_name, base_dir):
     print(f"\n📁 Организация файлов для {split_name} выборки...")
-    
+
     # Список классов (пород) в этом датасете (37 штук)
     classes = dataset.classes
-    
+
     for idx, (img, label_idx) in enumerate(dataset):
         # Получаем название класса по индексу (например, 'Abyssinian')
         class_name = classes[label_idx]
-        
+
         # Создаем папку для класса: data/oxford_pets/train/Abyssinian
         class_dir = os.path.join(base_dir, split_name, class_name)
         os.makedirs(class_dir, exist_ok=True)
-        
+
         # Сохраняем изображение
         # Используем формат JPG, так как оригиналы в датасете обычно JPG
-        img_filename = f"{idx:04d}.jpg" 
+        img_filename = f"{idx:04d}.jpg"
         img.save(os.path.join(class_dir, img_filename))
 
 # Запускаем организацию для train и test
@@ -103,12 +103,12 @@ source_link = "https://www.robots.ox.ac.uk/~vgg/data/pets/"
 for split in ['train', 'test']:
     split_path = os.path.join(DATA_ROOT, split)
     if not os.path.exists(split_path): continue
-    
+
     # Перебираем папки классов
     for class_name in os.listdir(split_path):
         class_path = os.path.join(split_path, class_name)
         if not os.path.isdir(class_path): continue
-        
+
         # Перебираем картинки в папке класса
         for img_file in os.listdir(class_path):
             if img_file.endswith('.jpg'):
@@ -125,7 +125,7 @@ df.to_csv(os.path.join(DATA_ROOT, 'labels.csv'), index=False)
 print(f"✅ Метаданные сохранены ({len(df)} записей).")
 
 # ============================================================================
-# ЧАСТЬ 6: ГОРИЗОНТАЛЬНАЯ ДИАГРАММА 
+# ЧАСТЬ 6: ГОРИЗОНТАЛЬНАЯ ДИАГРАММА
 # ============================================================================
 
 print("\n📊 Генерация ГОРИЗОНТАЛЬНОЙ диаграммы")
@@ -136,11 +136,11 @@ class_counts = df['class_label'].value_counts().sort_values(ascending=True)  # �
 # ГОРИЗОНТАЛЬНАЯ диаграмма - названия будут СПРАВА и ЧИТАЕМЫ
 plt.figure(figsize=(16, 18))  # Высокая фигура для горизонтальной диаграммы
 
-plt.barh(class_counts.index, class_counts.values, 
+plt.barh(class_counts.index, class_counts.values,
          color='#4C72B0', edgecolor='black', linewidth=1.0, height=0.7)
 
 # ОЧЕНЬ КРУПНЫЕ ШРИФТЫ:
-plt.title("Distribution of Images by Breed (Oxford-IIIT Pet)", 
+plt.title("Distribution of Images by Breed (Oxford-IIIT Pet)",
           fontsize=28, fontweight='bold', pad=30)
 
 plt.xlabel("Number of Images", fontsize=22, fontweight='bold', labelpad=20)
@@ -159,7 +159,6 @@ plt.show()
 
 print(f"✅ ГОРИЗОНТАЛЬНАЯ диаграмма сохранена: {chart_path}")
 print(f"   Теперь все 37 пород ЧИТАЕМЫ!")
-
 # ============================================================================
 # ЧАСТЬ 7: ВИЗУАЛИЗАЦИЯ 2 - ПРИМЕРЫ ИЗОБРАЖЕНИЙ (СТАБИЛЬНЫЙ ВЫВОД)
 # ============================================================================
@@ -170,7 +169,7 @@ print("\n🖼️ Генерация примеров изображений (ф�
 # Фиксируем "зерно" генератора случайных чисел.
 # Теперь код ВСЕГДА будет выбирать одни и те же 4 картинки.
 # Если ты вставишь эти картинки в отчет, преподаватель при запуске увидит ТЕ ЖЕ САМЫЕ картинки.
-np.random.seed(42) 
+np.random.seed(42)
 
 fig, axes = plt.subplots(1, 4, figsize=(20, 5))
 
@@ -180,7 +179,7 @@ indices = np.random.choice(len(train_dataset), 4, replace=False)
 for i, idx in enumerate(indices):
     img, label_idx = train_dataset[idx]
     class_name = train_dataset.classes[label_idx]
-    
+
     axes[i].imshow(img)
     axes[i].set_title(f"Breed: {class_name}", fontsize=24, fontweight='bold') # Увеличил шрифт
     axes[i].axis('off')
@@ -192,3 +191,142 @@ plt.show()
 
 print(f"✅ Примеры сохранены: {samples_path}")
 print(f" Внимание: Выбор картинок зафиксирован (Seed=42). При повторном запуске будут те же породы.")
+
+# ЧАСТЬ 8: АНАЛИЗ ДЛЯ ГЛАВЫ 2
+# ============================================================
+import os
+import numpy as np
+from PIL import Image
+import matplotlib.pyplot as plt
+
+# ОПРЕДЕЛЯЕМ ПУТЬ (как в Части 2 твоего ноутбука)
+DATA_ROOT = '/content/data/oxford_pets'
+
+print("="*70)
+print("🔍 АНАЛИЗ ДЛЯ ГЛАВЫ 2")
+print("="*70)
+
+# 1. АНАЛИЗ РАЗРЕШЕНИЙ
+print("\n📐 1. АНАЛИЗ РАЗРЕШЕНИЙ ИЗОБРАЖЕНИЙ")
+print("-"*70)
+
+resolutions = []
+brightness_scores = []
+total_count = 0
+
+for split in ['train', 'test']:
+    split_path = os.path.join(DATA_ROOT, split)
+    if os.path.exists(split_path):
+        for class_name in os.listdir(split_path):
+            class_path = os.path.join(split_path, class_name)
+            if os.path.isdir(class_path):
+                for img_file in os.listdir(class_path):
+                    if img_file.endswith('.jpg'):
+                        img_path = os.path.join(class_path, img_file)
+                        try:
+                            with Image.open(img_path) as img:
+                                width, height = img.size
+                                resolutions.append((width, height))
+                                
+                                # Анализ яркости
+                                img_rgb = img.convert('RGB')
+                                img_array = np.array(img_rgb)
+                                brightness = np.mean(img_array)
+                                brightness_scores.append(brightness)
+                                
+                                total_count += 1
+                        except:
+                            continue
+
+resolutions = np.array(resolutions)
+brightness_scores = np.array(brightness_scores)
+
+widths = resolutions[:, 0]
+heights = resolutions[:, 1]
+
+print(f"Всего изображений: {total_count}")
+print(f"\nРазрешения:")
+print(f"  Ширина: от {widths.min()} до {widths.max()} (средняя {widths.mean():.0f})")
+print(f"  Высота: от {heights.min()} до {heights.max()} (средняя {heights.mean():.0f})")
+
+# Сколько изображений ≥512×512
+meet_512 = np.sum((widths >= 512) & (heights >= 512))
+print(f"\n  ≥512×512: {meet_512} из {total_count} ({meet_512/total_count*100:.1f}%)")
+
+# Сколько именно 600×800
+count_600x800 = np.sum((widths == 600) & (heights == 800))
+print(f"  600×800: {count_600x800} из {total_count} ({count_600x800/total_count*100:.1f}%)")
+
+# 2. АНАЛИЗ ЯРКОСТИ ФОНА
+print("\n💡 2. АНАЛИЗ ЯРКОСТИ ФОНА")
+print("-"*70)
+
+dark = np.sum(brightness_scores < 100)
+medium = np.sum((brightness_scores >= 100) & (brightness_scores <= 180))
+light = np.sum(brightness_scores > 180)
+
+print(f"Темный фон (<100):    {dark} ({dark/total_count*100:.1f}%)")
+print(f"Средний фон (100-180): {medium} ({medium/total_count*100:.1f}%)")
+print(f"Светлый фон (>180):   {light} ({light/total_count*100:.1f}%)")
+print(f"\nСредняя яркость: {brightness_scores.mean():.1f} ± {brightness_scores.std():.1f}")
+print(f"Диапазон: от {brightness_scores.min():.1f} до {brightness_scores.max():.1f}")
+
+# График яркости
+plt.figure(figsize=(12, 5))
+plt.hist(brightness_scores, bins=40, color='skyblue', edgecolor='black', alpha=0.7)
+plt.axvline(x=100, color='red', linestyle='--', linewidth=2, label='Темный (<100)')
+plt.axvline(x=180, color='orange', linestyle='--', linewidth=2, label='Светлый (>180)')
+plt.axvline(x=brightness_scores.mean(), color='green', linestyle='-', linewidth=2, label=f'Средняя ({brightness_scores.mean():.1f})')
+plt.xlabel('Средняя яркость (0-255)', fontsize=12)
+plt.ylabel('Количество изображений', fontsize=12)
+plt.title('Распределение яркости фона в Oxford-IIIT Pet', fontsize=14, fontweight='bold')
+plt.legend()
+plt.grid(axis='y', alpha=0.3)
+plt.tight_layout()
+
+brightness_chart = os.path.join(DATA_ROOT, 'brightness_analysis.png')
+plt.savefig(brightness_chart, dpi=300)
+plt.show()
+print(f"\n✅ График сохранен: {brightness_chart}")
+
+# 3. ПРОВЕРКА РАСПРЕДЕЛЕНИЯ ПО КЛАССАМ
+print("\n📊 3. РАСПРЕДЕЛЕНИЕ ПО КЛАССАМ")
+print("-"*70)
+
+class_counts = {}
+for split in ['train', 'test']:
+    split_path = os.path.join(DATA_ROOT, split)
+    if os.path.exists(split_path):
+        for class_name in os.listdir(split_path):
+            class_path = os.path.join(split_path, class_name)
+            if os.path.isdir(class_path):
+                count = len([f for f in os.listdir(class_path) if f.endswith('.jpg')])
+                if class_name not in class_counts:
+                    class_counts[class_name] = 0
+                class_counts[class_name] += count
+
+counts = list(class_counts.values())
+cv = np.std(counts) / np.mean(counts) * 100
+
+print(f"Минимум в классе: {min(counts)}")
+print(f"Максимум в классе: {max(counts)}")
+print(f"Среднее: {np.mean(counts):.1f}")
+print(f"Стандартное отклонение: {np.std(counts):.1f}")
+print(f"Коэффициент вариации: {cv:.1f}%")
+
+if cv < 15:
+    print("\n✅ Распределение РАВНОМЕРНОЕ (CV < 15%)")
+else:
+    print(f"\n⚠️ Распределение СЛЕГКА НЕРАВНОМЕРНОЕ (CV = {cv:.1f}%)")
+
+print("\n" + "="*70)
+print("📋 ЦИФРЫ ДЛЯ ВСТАВКИ В ГЛАВУ:")
+print("="*70)
+print(f"1. Всего изображений: {total_count}")
+print(f"2. ≥512×512: {meet_512/total_count*100:.1f}%")
+print(f"3. 600×800: {count_600x800/total_count*100:.1f}%")
+print(f"4. Темный фон: {dark/total_count*100:.1f}%")
+print(f"5. Средний фон: {medium/total_count*100:.1f}%")
+print(f"6. Светлый фон: {light/total_count*100:.1f}%")
+print(f"7. Коэффициент вариации: {cv:.1f}%")
+print("="*70)
